@@ -14,6 +14,7 @@ const communityWebhooks: { [key in Community]: StringParam } = {
   minyan: defineString('MINYAN_WEBHOOK'),
   wormpal: defineString('WORMPAL_WEBHOOK'),
   shoominion: defineString('SHOOMINION_WEBHOOK'),
+  cutiepie: defineString('CUTIEPIE_WEBHOOK')
 };
 
 async function createWebhookDoc(db: Firestore, userId: string, community: Community, webhook: string, image: string) {

@@ -10,7 +10,7 @@ export default defineNuxtConfig({
     }
   },
 
-  modules: ['nuxt-vuefire', '@nuxtjs/google-fonts'],
+  modules: ['@nuxtjs/google-fonts'],
 
   app: {
     head: {
@@ -32,18 +32,9 @@ export default defineNuxtConfig({
     }
   },
 
-  vuefire: {
-    config: {
-      apiKey: 'AIzaSyDxt3cucfKtCQDLj1fLOzsdljVbp2aTIzE',
-      authDomain: 'minawan.me',
-      projectId: 'minawan-pics',
-      storageBucket: 'minawan-pics.firebasestorage.app',
-      messagingSenderId: '882247576882',
-      appId: '1:882247576882:web:ea150826af8e1e30083b2b',
-      measurementId: 'G-PS3SX52974'
-    },
-    auth: {
-      enabled: true
+  runtimeConfig: {
+    public: {
+      cardbugsApiUrl: process.env.CARDBUGS_API_URL || 'https://mascot.mounthoodsoftware.club'
     }
   }
 });

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Eyes } from "~/components/Minawan.vue";
 import type { Accessories } from "~/components/MinawanCanvas.vue";
-import { ref as storageRef } from "firebase/storage";
+import { useCardbugsAuth } from "~/composables/useCardbugsAuth";
+import { usePalsonaUpload } from "~/composables/usePalsonaUpload";
 
 onMounted(() => {
   jscolor.install()
@@ -17,8 +18,8 @@ const props = defineProps<{
   accessories?: Accessories[]
 }>()
 
-const storage = useFirebaseStorage();
-const user = useCurrentUser();
+const auth = useCardbugsAuth();
+const user = computed(() => auth.user.value);
 
 const eyes = ref<Eyes>(props.eyes)
 const eyeColor = ref(props.eyeColor)
@@ -63,32 +64,17 @@ function toggleAccessory(accessory: Accessories) {
   }
 }
 
-const uploadPath = computed(() => {
-  if (user.value) {
-    return `minawan/${user.value!.uid}/minasona.png`;
-  }
-});
-
-const uploadRef = computed(() => {
-  if (uploadPath.value) {
-    return storageRef(storage, uploadPath.value);
-  }
-});
-
-const { upload, uploadProgress } = useStorageFile(uploadRef);
-
-async function uploadMinasona(base64: string) {
-  const response = await fetch(base64);
-  const blob = await response.blob();
-  upload(blob);
-}
+const { upload, uploadProgress } = usePalsonaUpload("minawan");
 
 const savingMinasona = ref(false);
 async function saveMinasona() {
   if (!dataUrl.value || savingMinasona.value) return;
   savingMinasona.value = true;
-  await uploadMinasona(dataUrl.value);
-  setTimeout(() => savingMinasona.value = false, 1000);
+  try {
+    await upload(dataUrl.value, true);
+  } finally {
+    setTimeout(() => savingMinasona.value = false, 1000);
+  }
 }
 </script>
 

@@ -1,54 +1,40 @@
 <script setup lang="ts">
-import { ref as storageRef } from 'firebase/storage'
-const storage = useFirebaseStorage();
-const auth = useFirebaseAuth()!
-const user = useCurrentUser();
+import { useCardbugsAuth } from "~/composables/useCardbugsAuth";
+import { usePalsonaUpload } from "~/composables/usePalsonaUpload";
+
+const auth = useCardbugsAuth();
+const user = computed(() => auth.user.value);
+onMounted(() => {
+  if (auth.token.value && !auth.user.value) {
+    auth.fetchUser();
+  }
+});
+
+const { upload, uploadProgress } = usePalsonaUpload("minawan");
 
 async function logout() {
-  await auth.signOut();
+  auth.logout();
 }
 
 const showContact = ref(false);
 
-const uploadPath = computed(() => {
-  if (user.value) {
-    return `minawan/${user.value!.uid}/minasona.png`;
-  }
-});
-
-const uploadRef = computed(() => {
-  if (uploadPath.value) {
-    return storageRef(storage, uploadPath.value);
-  }
-});
-
-const { upload, uploadProgress } = useStorageFile(uploadRef);
-
-async function uploadMinasona(base64: string) {
-  const response = await fetch(base64);
-  const blob = await response.blob();
-  upload(blob);
-}
-
-async function checkFileInput(event: InputEvent) {
+async function checkFileInput(event: Event) {
   const fileInput = event.target as HTMLInputElement;
   const file = fileInput.files?.[0];
   if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const base64 = e.target?.result as string;
-    await uploadMinasona(base64);
-  };
-  reader.readAsDataURL(file);
-
+  await upload(file, false);
 }
 
-const linkTwitchLink = computed(() => {
-  const userId = user.value?.uid;
-  if (!userId) return;
-  return `https://id.twitch.tv/oauth2/authorize?client_id=r0fi0v10fam8idvm6dmb0uv69bmfck&response_type=code&state=${userId}&scope=openid&redirect_uri=https://us-central1-minawan-pics.cloudfunctions.net/authenticateTwitch`
-});
+const twitchLoginUrl = computed(() => auth.getTwitchLoginUrl());
+
+async function handleTwitch(e?: MouseEvent) {
+  if (!user.value?.twitchId) {
+    auth.linkTwitch();
+  } else {
+    if (e) e.preventDefault();
+    await auth.syncTwitch();
+  }
+}
 </script>
 
 <template>
@@ -63,7 +49,24 @@ const linkTwitchLink = computed(() => {
           accept="image/png,image/jpeg,image/webp,image/avif"
           style="display: none"
           @change="checkFileInput"/>
-      <a v-if="linkTwitchLink" :href="linkTwitchLink" target="link-twitch">Sync <img src="~/assets/twitch.svg" alt="Twitch Logo" width="16" height="16"/></a>
+      <a
+          v-if="!!user && !user.twitchId"
+          id="sync-twitch"
+          :href="twitchLoginUrl"
+          @click="handleTwitch"
+          title="Link Twitch"
+      >
+        Link <img src="~/assets/twitch.svg" alt="Twitch Logo" width="16" height="16"/>
+      </a>
+      <div
+          v-else-if="!!user"
+          id="sync-twitch"
+          @click="handleTwitch"
+          title="Sync Twitch"
+          style="cursor: pointer"
+      >
+        Sync <img src="~/assets/twitch.svg" alt="Twitch Logo" width="16" height="16"/>
+      </div>
       <NuxtLink v-if="!user" to="/login">Login</NuxtLink>
       <div v-if="!!user" id="logout" @click="logout">Logout</div>
     </div>

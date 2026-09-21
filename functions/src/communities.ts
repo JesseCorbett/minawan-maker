@@ -3,7 +3,8 @@ export enum Community {
   GOOMER = 'goomer',
   MINYAN = 'minyan',
   WORMPAL = 'wormpal',
-  SHOOMINION = 'shoominion'
+  SHOOMINION = 'shoominion',
+  CUTIEPIE = 'cutiepie'
 }
 
 export const communityChannels: { [key in Community]: string } = {
@@ -11,5 +12,6 @@ export const communityChannels: { [key in Community]: string } = {
   goomer: 'gomi',
   minyan: 'minikomew',
   wormpal: 'chrchie',
-  shoominion: 'shoomimi'
+  shoominion: 'shoomimi',
+  cutiepie: 'chachayourvmom'
 };

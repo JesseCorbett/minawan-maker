@@ -1,9 +1,9 @@
-// middleware/auth.ts
-export default defineNuxtRouteMiddleware(async (to, from) => {
-  const user = await getCurrentUser()
+// middleware/no-auth.ts
+import { useCardbugsAuth } from "~/composables/useCardbugsAuth";
 
-  // redirect the user to the login page
-  if (!!user) {
-    return navigateTo({ path: '/' })
+export default defineNuxtRouteMiddleware(async (to, from) => {
+  const auth = useCardbugsAuth();
+  if (auth.token.value) {
+    return navigateTo({ path: '/' });
   }
-})
+});

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { definePageMeta } from "#imports";
 import MinawanBox from "~/components/MinawanBox.vue";
-import { useCurrentUser } from "vuefire";
+import { useCardbugsAuth } from "~/composables/useCardbugsAuth";
 import Fuse from "fuse.js";
 
 const showContact = ref(false);
@@ -10,10 +10,12 @@ definePageMeta({
   layout: 'purple'
 });
 
-const user = useCurrentUser();
+const { user } = useCardbugsAuth();
 
 type Minasona = {
   id?: string;
+  userId?: string;
+  discordId?: string;
   twitchUsername?: string;
   avif256: string;
   original: string;
@@ -21,8 +23,17 @@ type Minasona = {
 
 const {data} = await useFetch<Minasona[]>('https://storage.googleapis.com/minawan-pics.firebasestorage.app/minawan/api.json');
 
-const userMinasona = computed(() => data.value?.find((entry: any) => entry.id === user.value?.uid ));
-const minasonaGallery = computed(() => data.value?.filter((entry: any) => entry.id !== user.value?.uid || entry.backfill));
+const userMinasona = computed(() => data.value?.find((entry: any) => 
+  (user.value?.id && entry.userId === user.value.id) || 
+  (user.value?.discordId && entry.discordId === user.value.discordId) ||
+  (user.value?.twitchUsername && entry.twitchUsername?.toLowerCase() === user.value.twitchUsername.toLowerCase())
+));
+const minasonaGallery = computed(() => data.value?.filter((entry: any) => 
+  entry.backfill || (
+    (!user.value?.id || entry.userId !== user.value.id) &&
+    (!user.value?.discordId || entry.discordId !== user.value.discordId)
+  )
+));
 
 const query = ref('');
 

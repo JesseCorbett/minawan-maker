@@ -1,48 +1,30 @@
 <script setup lang="ts">
-import { OAuthProvider, signInWithPopup } from "firebase/auth";
-import { httpsCallable, getFunctions } from 'firebase/functions';
+import { useCardbugsAuth } from "~/composables/useCardbugsAuth";
 
 definePageMeta({
   middleware: 'no-auth',
   layout: 'purple'
 })
 
-const firebaseApp = useFirebaseApp();
-const auth = useFirebaseAuth()!;
-const backdoor = httpsCallable(getFunctions(firebaseApp), 'discordBackdoorTwitch');
-const user = useCurrentUser();
-
+const auth = useCardbugsAuth();
 const router = useRouter();
-
+const route = useRoute();
 const error = ref<string>();
 
-async function loginDiscord() {
-  const provider = new OAuthProvider('oidc.discord');
-  provider.addScope("connections");
+const redirectPath = computed(() => (route.query.redirect as string) || '/');
+const ssoUrl = computed(() => auth.getSsoUrl(redirectPath.value));
 
-  try {
-    const result = await signInWithPopup(auth, provider);
-    const credential = OAuthProvider.credentialFromResult(result);
-
-    setTimeout(async () => {
-      if (credential && credential.accessToken && user.value && result.providerId === 'oidc.discord') {
-        await syncTwitchUsername(credential.accessToken);
-      }
-
-      await router.replace('/');
-    }, 500);
-  } catch (e) {
-    console.error(e);
+onMounted(async () => {
+  if (auth.token.value) {
+    const user = await auth.fetchUser();
+    if (user) {
+      await router.replace(redirectPath.value);
+    }
   }
-}
+});
 
-async function syncTwitchUsername(token: string) {
-  try {
-    const result = await backdoor({ token });
-    console.log('Synced Twitch username from Discord', result.data);
-  } catch (e) {
-    console.error('Failed to sync Twitch username from Discord', e);
-  }
+function loginDiscord() {
+  auth.login(redirectPath.value);
 }
 </script>
 
@@ -57,16 +39,16 @@ async function syncTwitchUsername(token: string) {
       <br/>
       We only access your Discord ID to log you in and if you have linked your Twitch account to Discord we will automatically import your Twitch username for the API. We do not have access to any other type of information.
     </p>
-    <button @click="loginDiscord">
+    <a :href="ssoUrl" class="discord-button" @click="loginDiscord">
       <img src="~/assets/discord.svg" alt="Discord logo" width="28" height="28"/>
-      <span>Continue with Discord</span>
-    </button>
+      <span>Login with Discord</span>
+    </a>
     <p v-if="error">{{ error }}</p>
   </div>
 </template>
 
 <style scoped>
-button {
+button, .discord-button {
   cursor: pointer;
   background-color: #5865F2;
   border-radius: 4px;
@@ -81,6 +63,9 @@ button {
   justify-content: center;
   user-select: none;
   margin: 64px auto 0;
+  text-decoration: none;
+  width: fit-content;
+  box-sizing: border-box;
 }
 
 p {
