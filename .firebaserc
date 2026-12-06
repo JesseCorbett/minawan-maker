@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "minawan-pics"
+  },
+  "targets": {
+    "minawan-pics": {
+      "storage": {
+        "default": [
+          "minawan-pics.firebasestorage.app"
+        ],
+        "birthday-2026": [
+          "chrchie-birthday-2026"
+        ]
+      }
+    }
   }
 }
