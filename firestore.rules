@@ -11,14 +11,19 @@ rules_version = '2';
 //   Locked down (Admin SDK only). Kept untouched.
 //
 // Collection: chrchie_birthday_2026/{userId}
-// Document ID: Firebase Auth UID (enforces 1 wish per authenticated user)
+// Document ID: Firebase Auth UID (enforces 1 wish per authenticated user) or
+//              mod-created document ID (e.g. mod_<uuid>) when created by a moderator
 // Access:
 //   - Public read (get/list) at all times (contains no PII).
-//   - Authenticated owner create/update/delete ONLY before
+//   - All writes (create/update/delete, including mods) close at
 //     2026-12-23T00:00:00 PST (2026-12-23T08:00:00Z).
+//   - Before the deadline, authenticated owners may create/update/delete their
+//     own wish, and hardcoded moderators (isMod()) may create/update/delete any
+//     wish, subject to full schema and immutability rules.
 //   - All nested subcollections explicitly denied.
 // Fields:
-//   - uid: string (required, immutable, must equal userId / request.auth.uid)
+//   - uid: string (required, immutable, length 1..128, must equal userId;
+//          for non-mod users must also equal request.auth.uid)
 //   - name: string (required, length 1..40) - public display nickname
 //   - message: string (required, length 1..160) - birthday wish message
 //   - kind: string (required, enum: 'polaroid' | 'sticky')
@@ -60,6 +65,14 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isMod() {
+      return isAuthenticated() &&
+        request.auth.uid in [
+          'WZ5MQYaBvDNbqcefVCj1v0RV73E3',
+          'eP1Ylq0PPBhhyCY2K4O4qRAhSCj1'
+        ];
     }
 
     function uidUnchanged(userId) {
@@ -171,7 +184,10 @@ service cloud.firestore {
           'stickyColor',
           'createdAt'
         ]) &&
-        uidUnchanged(userId) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
         data.name is string &&
         data.name.size() >= 1 &&
         data.name.size() <= 40 &&
@@ -257,20 +273,21 @@ service cloud.firestore {
       // Public read access before and after the deadline (no PII stored)
       allow read: if true;
 
-      // Authenticated users may create/update/delete only their own wish before the deadline
+      // All writes (including mods) close at 2026-12-23T00:00:00 PST (2026-12-23T08:00:00Z).
+      // Before the deadline, owners may manage their own wish and mods may manage any wish.
       allow create: if isBeforeBirthdayDeadline() &&
-        isOwner(userId) &&
+        (isMod() || (isOwner(userId) && uidUnchanged(userId))) &&
         isValidBirthdayWish(request.resource.data, userId) &&
         isValidCreatedAtOnCreate();
 
       allow update: if isBeforeBirthdayDeadline() &&
-        isOwner(userId) &&
+        (isMod() || (isOwner(userId) && uidUnchanged(userId))) &&
         uidNotModified() &&
         isValidBirthdayWish(request.resource.data, userId) &&
         isCreatedAtImmutableOnUpdate();
 
       allow delete: if isBeforeBirthdayDeadline() &&
-        isOwner(userId);
+        (isMod() || isOwner(userId));
 
       // Explicitly deny any nested subcollections
       match /{allPaths=**} {

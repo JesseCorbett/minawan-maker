@@ -3,9 +3,16 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /wishes/{userId}/{fileName} {
+      function isMod() {
+        return request.auth != null && request.auth.uid in [
+          'WZ5MQYaBvDNbqcefVCj1v0RV73E3',
+          'eP1Ylq0PPBhhyCY2K4O4qRAhSCj1'
+        ];
+      }
+
       allow read: if true;
       allow write: if request.auth != null
-        && request.auth.uid == userId
+        && (request.auth.uid == userId || isMod())
         && request.time < timestamp.date(2026, 12, 23) + duration.value(8, 'h')
         && (request.resource == null
           || (request.resource.size <= 2 * 1024 * 1024
